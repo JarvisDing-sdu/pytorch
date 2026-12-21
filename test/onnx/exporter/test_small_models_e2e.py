@@ -1378,6 +1378,20 @@ class DynamoExporterNewOpsetsTest(common_utils.TestCase, _WithExport):
             [node.op_type for node in onnx_program.model.graph],
         )
 
+    def test_attention_opset_23_with_shared_key_value_head(self):
+        class Model(torch.nn.Module):
+            def forward(self, query, key, value):
+                return torch.nn.functional.scaled_dot_product_attention(
+                    query, key, value
+                )
+
+        query = torch.randn(2, 4, 3, 8)
+        key = torch.randn(2, 1, 5, 8)
+        value = torch.randn(2, 1, 5, 8)
+        program = self.export(Model(), (query, key, value), opset_version=23)
+        self.assertEqual(["Attention"], [n.op_type for n in program.model.graph])
+        onnx_testing.assert_onnx_program(program, atol=1e-6, rtol=1e-5)
+
     def test_attention_opset_23(self):
         class Model(torch.nn.Module):
             def forward(self, query, key, value):
